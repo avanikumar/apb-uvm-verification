@@ -1,6 +1,10 @@
 #!/bin/bash
 # Bug-injection check: break the RTL one way at a time and confirm the testbench fails.
+# Usage: bash scripts/break_apb.sh [directed|random]
+#   directed (default): the directed testbench must fail for every bug
+#   random            : the random regression (40 seeds) must fail for every bug
 cd "$(dirname "$0")/.." || exit 1
+mode=${1:-directed}
 mkdir -p sim
 caught=0
 total=0
@@ -16,14 +20,24 @@ mutate() {
     echo "ERROR: edit for $name changed nothing"
     exit 2
   fi
-  iverilog -g2012 -o sim/mut/t.vvp sim/mut/*.sv tb/apb_tb.sv 2>/dev/null
-  timeout 120 vvp sim/mut/t.vvp > sim/mut/out.txt 2>&1
-  if grep -q "ALL TESTS PASSED" sim/mut/out.txt; then
-    echo "SURVIVED: $name"
-    survived="$survived $name"
+  local detected=0
+  if [ "$mode" = "random" ]; then
+    if ! python3 scripts/run_random.py --seeds 40 --rtl-dir sim/mut --stop-on-fail --quiet > sim/mut/out.txt 2>&1; then
+      detected=1
+    fi
   else
+    iverilog -g2012 -o sim/mut/t.vvp sim/mut/*.sv tb/apb_tb.sv 2>/dev/null
+    timeout 120 vvp sim/mut/t.vvp > sim/mut/out.txt 2>&1
+    if ! grep -q "ALL TESTS PASSED" sim/mut/out.txt; then
+      detected=1
+    fi
+  fi
+  if [ "$detected" -eq 1 ]; then
     echo "caught:   $name"
     caught=$((caught + 1))
+  else
+    echo "SURVIVED: $name"
+    survived="$survived $name"
   fi
 }
 
@@ -51,7 +65,7 @@ mutate W_done_cannot_clear      apb_regs.sv  "s/else if (status_wr \&\& pwdata\[
 mutate X_read_op_writes_memory  sram_ctrl.sv "s/if (done \&\& wr) mem\[addr\] <= wdata;/if (done) mem[addr] <= wdata;/"
 
 echo "----"
-echo "$caught of $total injected bugs detected"
+echo "$caught of $total injected bugs detected ($mode testbench)"
 if [ "$caught" -ne "$total" ]; then
   echo "SURVIVORS:$survived"
   exit 1
