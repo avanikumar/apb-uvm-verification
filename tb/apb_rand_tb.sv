@@ -122,6 +122,7 @@ module apb_rand_tb;
         end
         if ((^{prdata, pready, pslverr}) === 1'bx) fail("X on outputs", {prdata}, 32'd0);
         if (exp_err) ev_pslverr = ev_pslverr + 1;
+        if (!(psel && !pwrite)) chk("PRDATA is 0 outside reads", prdata, 32'd0);
       end
 
       // ---- update the model ----

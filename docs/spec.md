@@ -30,3 +30,4 @@ Reset values: all registers 0, except ID.
 8. START is judged against the value of EN before the write. Writing EN=1 and START=1 together while EN was 0 sets ERR and starts nothing.
 9. BUSY is 1 for the three clock cycles after the START write is accepted. DONE becomes 1 in the cycle after BUSY falls.
 10. A read that signals PSLVERR returns 0.
+11. PRDATA is 0 whenever no read transfer is in progress (PSEL=0 or PWRITE=1).
